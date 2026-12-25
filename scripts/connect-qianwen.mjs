@@ -1,0 +1,13 @@
+import fs from "node:fs";
+const root=new URL("../",import.meta.url);
+const file=new URL("components/canvas-studio.tsx",root);
+let source=fs.readFileSync(file,"utf8");
+if(!source.includes('import ApiSettings from "./api-settings";'))source=source.replace('"use client";','"use client";\nimport ApiSettings from "./api-settings";');
+const start=source.indexOf(' {modal === "api" &&');const end=source.indexOf(' {modal === "budget" &&',start);
+if(start<0||end<0)throw Error("API configuration section not found");
+source=source.slice(0,start)+` {modal === "api" && <ApiSettings tab={tab} setTab={setTab} providers={providers} setProvider={(k,v)=>setProviders(old=>({...old,[k]:v}))} done={()=>{setModal(null);notify("配置已更新；API Key 在刷新页面后清除");}}/>}\n`+source.slice(end);
+source=source.replace('setTimeout(r, 5000)','setTimeout(r, 15000)').replace('i < 60','i < 20');
+fs.writeFileSync(file,source);
+const core=new URL("lib/canvas-core.ts",root);
+fs.writeFileSync(core,fs.readFileSync(core,"utf8").replace('video: { base: "https://ark.cn-beijing.volces.com/api/v3", model: "", key: "", price: 0 }','video: { base: "https://maas.qianwenaiapi.com/api/v1", model: "wan2.6-i2v-flash", key: "", price: .15 }'));
+console.log("Qianwen video configuration integrated; no credentials saved");

@@ -1,0 +1,22 @@
+import fs from "node:fs";
+import ts from "typescript";
+const root=new URL("../",import.meta.url);
+const gateway=new URL("lib/provider-gateway.ts",root);
+let g=fs.readFileSync(gateway,"utf8");
+g=g.replace('const base=providerBase(input.base,extra),ark=', 'const base=providerBase(input.base,extra);if((input.operation==="video"||input.operation==="poll")&&(new URL(base).hostname==="dashscope.aliyuncs.com"||new URL(base).hostname.endsWith(".cn-beijing.maas.aliyuncs.com")))return prepareWan(input,base);const ark=');
+g=g.replace('export function normalizeResult(operation:string,data:any){','export function normalizeResult(operation:string,data:any){if((operation==="video"||operation==="poll")&&data.output)return normalizeWan(data);');
+fs.writeFileSync(gateway,g);
+const route=new URL("app/api/generate/route.ts",root);
+fs.writeFileSync(route,fs.readFileSync(route,"utf8").replace('"Content-Type":"application/json"},...(prepared.body','"Content-Type":"application/json",...(input.operation==="video"&&prepared.url.includes("aliyuncs.com")?{"X-DashScope-Async":"enable"}:{})},...(prepared.body'));
+const studio=new URL("components/canvas-studio.tsx",root);
+let s=fs.readFileSync(studio,"utf8");
+s=s.replace('<div className="provider-preset">',`{tab==="video"&&<label>视频模型<select aria-label="视频模型" value={providers.video.model} onChange={e=>{const model=e.target.value;setProviders(v=>({...v,video:{...v.video,model,base:model.startsWith("wan")?"https://dashscope.aliyuncs.com/api/v1":"https://ark.cn-beijing.volces.com/api/v3",price:model==="wan2.6-i2v-flash"?.15:model==="wan2.2-i2v-flash"?.2:model==="wan2.6-i2v"?.6:0,key:""}}));}}><option value="">自定义 Seedance 模型 ID</option><option value="wan2.6-i2v-flash">万相 2.6 I2V Flash · 720P 无声 · ¥0.15/秒</option><option value="wan2.2-i2v-flash">万相 2.2 I2V Flash · 720P 无声 · ¥0.20/秒</option><option value="wan2.6-i2v">万相 2.6 I2V · 720P 有声 · ¥0.60/秒</option></select></label>}<div className="provider-preset">`);
+s=s.replace('"火山方舟 · Seedance 异步任务"','providers.video.model.startsWith("wan")?"阿里云百炼 · 万相图生视频":"火山方舟 · Seedance 异步任务"');
+s=s.replace('"视频采用火山方舟 content/generations/tasks 协议，参考图使用首帧。若供应商按 token 计费，请填写你估算的每秒费用。"','"支持万相和 Seedance 异步视频任务。万相需连接具有 HTTPS 地址的关键帧；画面比例继承首帧。万相单价为北京地域 720P 的参考值，请核对控制台。Seedance 若按 token 计费，请填写估算的每秒费用。"');
+s=s.replace('const prev=history.current.pop();if(prev){future.current.push(current.current);setP(prev);}','const prev=history.current.pop();if(prev){future.current.push(current.current);setP({...prev,spent:current.current.spent});}');
+s=s.replace('const next=future.current.pop();if(next){history.current.push(current.current);setP(next);}','const next=future.current.pop();if(next){history.current.push(current.current);setP({...next,spent:current.current.spent});}');
+s=s.replace('if(n.jobId','if(n.jobId');
+fs.writeFileSync(studio,s);
+fs.writeFileSync(new URL("app/page.tsx",root),'"use client";\nimport CanvasStudio from "../components/canvas-studio";\nexport default function Home(){return <CanvasStudio/>;}\n');
+for(const file of ["app/page.tsx","app/layout.tsx","components/canvas-studio.tsx","lib/canvas-core.ts","lib/provider-gateway.ts","lib/wan-adapter.ts","app/api/generate/route.ts"]){const url=new URL(file,root);const ast=ts.createSourceFile(file,fs.readFileSync(url,"utf8"),ts.ScriptTarget.Latest,true,file.endsWith("tsx")?ts.ScriptKind.TSX:ts.ScriptKind.TS);fs.writeFileSync(url,ts.createPrinter({newLine:ts.NewLineKind.LineFeed}).printFile(ast));}
+console.log("Source prepared and formatted");
